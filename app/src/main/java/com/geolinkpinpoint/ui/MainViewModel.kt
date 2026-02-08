@@ -146,6 +146,7 @@ class MainViewModel(
             val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
             file.bufferedWriter().use { writer ->
+                writer.write("\uFEFF")  // UTF-8 BOM for Excel compatibility
                 writer.write("Tag,PointA_Lat,PointA_Lng,PointA_Label,PointB_Lat,PointB_Lng,PointB_Label,Distance_m,Bearing_deg,Timestamp")
                 writer.newLine()
                 for (m in items) {
