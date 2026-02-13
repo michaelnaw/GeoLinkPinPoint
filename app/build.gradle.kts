@@ -86,7 +86,7 @@ dependencies {
     implementation(composeBom)
 
     implementation("androidx.core:core-ktx:1.17.0")
-    implementation("androidx.activity:activity-compose:1.12.3")
+    implementation("androidx.activity:activity-compose:1.12.4")
 
     // Compose
     implementation("androidx.compose.ui:ui")
