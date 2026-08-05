@@ -21,6 +21,8 @@ jobs:
         run: ./gradlew lint
       - name: Build
         run: ./gradlew assembleDebug
+      - name: Build release (R8)
+        run: ./gradlew assembleRelease
       - name: Unit tests
         run: ./gradlew test
       - name: Upload APK

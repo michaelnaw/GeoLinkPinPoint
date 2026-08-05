@@ -40,6 +40,20 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
+      - name: Validate release metadata
+        run: |
+          VERSION_NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          VERSION_CODE=$(grep -oP 'versionCode = \K\d+' app/build.gradle.kts)
+          echo "Tag: $GITHUB_REF_NAME, versionName: $VERSION_NAME, versionCode: $VERSION_CODE"
+          if [ "v$VERSION_NAME" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $VERSION_NAME (expected tag v$VERSION_NAME)"
+            exit 1
+          fi
+          if [ ! -f "store-listing/changelogs/$VERSION_CODE.txt" ]; then
+            echo "::error::Missing changelog store-listing/changelogs/$VERSION_CODE.txt for versionCode $VERSION_CODE"
+            exit 1
+          fi
+
       - name: Lint
         run: ./gradlew lint
 
