@@ -24,7 +24,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleIntent(intent)
+        // Only process the launching intent on a fresh launch. On configuration
+        // changes (rotation, dark-mode toggle) the Activity is recreated with the
+        // same geo: intent, and replaying it would corrupt Point B in the
+        // activity-scoped MainViewModel that survives the recreation.
+        if (savedInstanceState == null) {
+            handleIntent(intent)
+        }
         viewModel.locationHelper.bindToLifecycle(lifecycle)
         setContent {
             GeoLinkPinPointTheme {

@@ -26,6 +26,27 @@ import com.geolinkpinpoint.R
 import kotlin.math.cos
 import kotlin.math.sin
 
+/**
+ * Shortest signed rotation (in the range [-180, 180)) from [previousTarget] to [azimuth].
+ *
+ * Uses a floored modulo (`((x % 360) + 360) % 360`) rather than Kotlin's `%`, which keeps
+ * the dividend's sign: [previousTarget] is an unwrapped accumulator that grows past 360
+ * under sustained rotation, so the dividend can go negative and a plain `%` would make the
+ * needle spin nearly a full turn backwards.
+ */
+internal fun compassWrapDelta(azimuth: Float, previousTarget: Float): Float =
+    (((azimuth - previousTarget + 540f) % 360f) + 360f) % 360f - 180f
+
+/**
+ * Buckets [degrees] to the nearest 5-degree step, normalized to [0, 360).
+ *
+ * Used for the compass contentDescription so TalkBack only sees a new value when the
+ * heading crosses a bucket boundary — the raw azimuth changes up to every 50ms under
+ * hand-held jitter, which would otherwise re-announce the focused node continuously.
+ */
+internal fun announcedDegrees(degrees: Float): Float =
+    ((Math.round(degrees / 5f) * 5 % 360 + 360) % 360).toFloat()
+
 @Composable
 fun CompassView(
     azimuth: Float,
@@ -34,8 +55,7 @@ fun CompassView(
 ) {
     var previousTarget by remember { mutableFloatStateOf(0f) }
     val wrappedAzimuth = remember(azimuth) {
-        val delta = ((azimuth - previousTarget + 540) % 360) - 180
-        previousTarget += delta
+        previousTarget += compassWrapDelta(azimuth, previousTarget)
         previousTarget
     }
 
@@ -53,10 +73,17 @@ fun CompassView(
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
     val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
 
+    // Announce 5-degree buckets so the semantics value only changes when the heading
+    // crosses a bucket boundary, instead of on every ~50ms sensor emission.
+    val announcedAzimuth = announcedDegrees(azimuth)
     val compassDescription = if (bearingToTarget != null) {
-        stringResource(R.string.compass_heading_bearing_description, azimuth, bearingToTarget)
+        stringResource(
+            R.string.compass_heading_bearing_description,
+            announcedAzimuth,
+            announcedDegrees(bearingToTarget)
+        )
     } else {
-        stringResource(R.string.compass_heading_description, azimuth)
+        stringResource(R.string.compass_heading_description, announcedAzimuth)
     }
 
     Canvas(

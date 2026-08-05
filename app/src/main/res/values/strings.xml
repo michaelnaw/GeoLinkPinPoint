@@ -17,10 +17,11 @@
     <string name="bearing_value">Bearing: %.1f\u00B0 %s</string>
     <string name="action_swap">Swap</string>
     <string name="action_save">Save</string>
-    <string name="toggle_manual_input">Toggle manual input</string>
     <string name="manual_input">Manual Input</string>
     <string name="point_a">Point A</string>
     <string name="point_b">Point B</string>
+    <string name="point_label_a">A</string>
+    <string name="point_label_b">B</string>
     <string name="current_location">Current Location</string>
     <string name="save_measurement_title">Save Measurement</string>
     <string name="name_optional">Name (optional)</string>
@@ -35,6 +36,7 @@
     <string name="longitude">Longitude</string>
     <string name="set_point">Set %s</string>
     <string name="coordinates_out_of_range">Coordinates out of range (lat: -90 to 90, lng: -180 to 180)</string>
+    <string name="coordinates_invalid_number">Enter valid numbers for latitude and longitude</string>
     <string name="use_current">Use Current</string>
 
     <!-- GpsCompassScreen -->

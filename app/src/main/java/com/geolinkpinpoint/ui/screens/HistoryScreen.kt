@@ -30,7 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.geolinkpinpoint.R
 import com.geolinkpinpoint.data.MeasurementEntity
@@ -104,6 +108,7 @@ private fun MeasurementItem(
     onTap: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val deleteLabel = stringResource(R.string.action_delete)
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             if (value == SwipeToDismissBoxValue.EndToStart) {
@@ -145,7 +150,15 @@ private fun MeasurementItem(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onTap),
+                .clickable(onClick = onTap)
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(deleteLabel) {
+                            onDelete()
+                            true
+                        }
+                    )
+                },
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant
             )
@@ -162,18 +175,21 @@ private fun MeasurementItem(
                         MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 val labelA = measurement.pointALabel ?: "%.4f, %.4f".format(
-                    measurement.pointALatitude, measurement.pointALongitude
+                    Locale.US, measurement.pointALatitude, measurement.pointALongitude
                 )
                 val labelB = measurement.pointBLabel ?: "%.4f, %.4f".format(
-                    measurement.pointBLatitude, measurement.pointBLongitude
+                    Locale.US, measurement.pointBLatitude, measurement.pointBLongitude
                 )
                 Text(
                     text = "$labelA  \u2192  $labelB",
-                    style = MaterialTheme.typography.bodyLarge,
+                    // Force LTR so the A\u2192B order and arrow direction stay correct on RTL
+                    // (e.g. Hebrew) locales; Hebrew label runs still render RTL internally
+                    style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
                     fontWeight = FontWeight.Medium
                 )
                 Text(
                     text = "%s | %.1f\u00B0 %s".format(
+                        Locale.US,
                         GeoCalculations.formatDistance(measurement.distanceMeters),
                         measurement.bearingDegrees,
                         GeoCalculations.cardinalDirection(measurement.bearingDegrees)

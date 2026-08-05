@@ -115,7 +115,9 @@ fun AppNavigation(viewModel: MainViewModel) {
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(item.icon, contentDescription = item.label) },
+                        // contentDescription is null: the visible label below already names the
+                        // tab in the merged node, a description would make TalkBack say it twice.
+                        icon = { Icon(item.icon, contentDescription = null) },
                         label = { Text(item.label) }
                     )
                 }

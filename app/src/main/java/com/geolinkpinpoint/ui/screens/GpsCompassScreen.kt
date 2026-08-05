@@ -40,6 +40,7 @@ import com.geolinkpinpoint.ui.MainViewModel
 import com.geolinkpinpoint.ui.components.CompassView
 import com.geolinkpinpoint.util.GeoCalculations
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun GpsCompassScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostState) {
@@ -117,6 +118,7 @@ fun GpsCompassScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostSt
 
         Text(
             text = "%.0f\u00B0 %s".format(
+                Locale.US,
                 compassState.azimuth.toDouble(),
                 GeoCalculations.cardinalDirection(compassState.azimuth.toDouble())
             ),
@@ -148,10 +150,10 @@ fun GpsCompassScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostSt
                     )
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(stringResource(R.string.latitude_value).format(locationState.latitude))
-                        Text(stringResource(R.string.longitude_value).format(locationState.longitude))
-                        Text(stringResource(R.string.altitude_value).format(locationState.altitude))
-                        Text(stringResource(R.string.accuracy_value).format(locationState.accuracy))
+                        Text(stringResource(R.string.latitude_value).format(Locale.US, locationState.latitude))
+                        Text(stringResource(R.string.longitude_value).format(Locale.US, locationState.longitude))
+                        Text(stringResource(R.string.altitude_value).format(Locale.US, locationState.altitude))
+                        Text(stringResource(R.string.accuracy_value).format(Locale.US, locationState.accuracy))
                     }
                 }
             }

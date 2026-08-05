@@ -16,14 +16,17 @@ import com.geolinkpinpoint.util.CsvUtils
 import com.geolinkpinpoint.util.GeoCalculations
 import com.geolinkpinpoint.util.GeoPoint
 import com.geolinkpinpoint.util.GeoUriParser
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
 
 data class MeasureState(
     val pointA: GeoPoint? = null,
@@ -135,17 +138,20 @@ class MainViewModel(
         compassHelper.stop()
     }
 
-    suspend fun exportMeasurementsCsv(): Uri? {
-        return try {
+    suspend fun exportMeasurementsCsv(): Uri? = withContext(Dispatchers.IO) {
+        try {
             val items = repository.getAllMeasurementsOnce()
-            if (items.isEmpty()) return null
+            if (items.isEmpty()) return@withContext null
 
             val app = getApplication<Application>()
             val exportDir = File(app.cacheDir, "exports").apply { mkdirs() }
             val file = File(exportDir, "measurements.csv")
+            // Write to a temp file, then atomically rename over the final path so a
+            // previously shared FileProvider URI never observes a partially written file.
+            val tmp = File(exportDir, "measurements.csv.tmp")
             val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
-            file.bufferedWriter().use { writer ->
+            tmp.bufferedWriter().use { writer ->
                 writer.write("\uFEFF")  // UTF-8 BOM for Excel compatibility
                 writer.write("Tag,PointA_Lat,PointA_Lng,PointA_Label,PointB_Lat,PointB_Lng,PointB_Label,Distance_m,Bearing_deg,Timestamp")
                 writer.newLine()
@@ -167,7 +173,14 @@ class MainViewModel(
                 }
             }
 
+            if (!tmp.renameTo(file)) {
+                Log.e("MainViewModel", "CSV export failed: could not rename temp file")
+                return@withContext null
+            }
+
             FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("MainViewModel", "CSV export failed", e)
             null

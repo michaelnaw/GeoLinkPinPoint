@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +39,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,14 +54,15 @@ import com.geolinkpinpoint.ui.components.PointCard
 import com.geolinkpinpoint.util.GeoCalculations
 import com.geolinkpinpoint.util.GeoPoint
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun MeasureScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostState) {
     val state by viewModel.measureState.collectAsState()
     val locationState by viewModel.locationState.collectAsState()
-    var showManualInput by remember { mutableStateOf(false) }
-    var showSaveDialog by remember { mutableStateOf(false) }
-    var tagText by remember { mutableStateOf("") }
+    var showManualInput by rememberSaveable { mutableStateOf(false) }
+    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+    var tagText by rememberSaveable { mutableStateOf("") }
     var pendingLocationTarget by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val currentLocationLabel = stringResource(R.string.current_location)
@@ -96,7 +99,7 @@ fun MeasureScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostState
             delay(15_000L)
             pendingLocationTarget = null
             viewModel.stopLocationUpdates()
-            snackbarHostState.showSnackbar(locationTimeoutMsg)
+            scope.launch { snackbarHostState.showSnackbar(locationTimeoutMsg) }
         }
     }
 
@@ -110,11 +113,12 @@ fun MeasureScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostState
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        PointCard(label = "A", point = state.pointA)
-        PointCard(label = "B", point = state.pointB)
+        PointCard(label = stringResource(R.string.point_label_a), point = state.pointA)
+        PointCard(label = stringResource(R.string.point_label_b), point = state.pointB)
 
         // Instruction card for first-time users
         if (state.pointA == null && state.pointB == null) {
@@ -154,6 +158,7 @@ fun MeasureScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostState
                     )
                     Text(
                         text = stringResource(R.string.bearing_value).format(
+                            Locale.US,
                             state.bearingDegrees!!,
                             GeoCalculations.cardinalDirection(state.bearingDegrees!!)
                         ),
@@ -173,7 +178,8 @@ fun MeasureScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostState
                     onClick = { viewModel.swapPoints() },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Default.SwapVert, contentDescription = stringResource(R.string.action_swap))
+                    // Null description: the adjacent Text names the button in the merged node.
+                    Icon(Icons.Default.SwapVert, contentDescription = null)
                     Text(" ${stringResource(R.string.action_swap)}")
                 }
             }
@@ -182,7 +188,8 @@ fun MeasureScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostState
                     onClick = { showSaveDialog = true },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Default.Save, contentDescription = stringResource(R.string.action_save))
+                    // Null description: the adjacent Text names the button in the merged node.
+                    Icon(Icons.Default.Save, contentDescription = null)
                     Text(" ${stringResource(R.string.action_save)}")
                 }
             }
@@ -190,9 +197,10 @@ fun MeasureScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostState
 
         // Manual input expandable
         TextButton(onClick = { showManualInput = !showManualInput }) {
+            // Null description: the adjacent Text names the button in the merged node.
             Icon(
                 if (showManualInput) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                contentDescription = stringResource(R.string.toggle_manual_input)
+                contentDescription = null
             )
             Text(" ${stringResource(R.string.manual_input)}")
         }

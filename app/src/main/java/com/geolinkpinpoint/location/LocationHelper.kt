@@ -47,6 +47,11 @@ class LocationHelper(context: Context) : DefaultLifecycleObserver {
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
+            // removeLocationUpdates is asynchronous: a result already dispatched to the main
+            // looper can land after stopUpdates() wiped the state. Drop it so a frozen fix
+            // is not resurrected as a live location. (updatesRequested stays true while
+            // paused, so the onPause/onResume path is unaffected.)
+            if (!updatesRequested) return
             result.lastLocation?.let { location ->
                 _locationState.value = LocationState(
                     latitude = location.latitude,

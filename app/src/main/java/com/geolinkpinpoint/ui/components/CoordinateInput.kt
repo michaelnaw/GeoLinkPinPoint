@@ -20,8 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -29,6 +29,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.geolinkpinpoint.R
 import kotlinx.coroutines.launch
+
+/**
+ * Parses a single coordinate value, tolerating surrounding whitespace and a
+ * comma decimal separator (offered by keyboards in comma-decimal locales).
+ * A comma is never part of a valid single lat/lng value, so normalizing it
+ * to a dot is unambiguous.
+ */
+internal fun parseCoordinate(text: String): Double? =
+    text.trim().replace(',', '.').toDoubleOrNull()
 
 @Composable
 fun CoordinateInput(
@@ -39,10 +48,11 @@ fun CoordinateInput(
     modifier: Modifier = Modifier,
     isLoading: Boolean = false
 ) {
-    var latText by remember { mutableStateOf("") }
-    var lngText by remember { mutableStateOf("") }
+    var latText by rememberSaveable { mutableStateOf("") }
+    var lngText by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val outOfRangeMsg = stringResource(R.string.coordinates_out_of_range)
+    val invalidNumberMsg = stringResource(R.string.coordinates_invalid_number)
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -93,8 +103,8 @@ fun CoordinateInput(
         ) {
             Button(
                 onClick = {
-                    val lat = latText.toDoubleOrNull()
-                    val lng = lngText.toDoubleOrNull()
+                    val lat = parseCoordinate(latText)
+                    val lng = parseCoordinate(lngText)
                     if (lat != null && lng != null) {
                         if (lat in -90.0..90.0 && lng in -180.0..180.0) {
                             onSubmit(lat, lng)
@@ -103,6 +113,8 @@ fun CoordinateInput(
                         } else {
                             scope.launch { snackbarHostState.showSnackbar(outOfRangeMsg) }
                         }
+                    } else {
+                        scope.launch { snackbarHostState.showSnackbar(invalidNumberMsg) }
                     }
                 },
                 modifier = Modifier.weight(1f)

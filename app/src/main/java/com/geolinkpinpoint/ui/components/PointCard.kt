@@ -15,9 +15,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.geolinkpinpoint.R
 import com.geolinkpinpoint.util.GeoPoint
+import java.util.Locale
 
 @Composable
 fun PointCard(
@@ -52,8 +54,9 @@ fun PointCard(
                         )
                     }
                     Text(
-                        text = "%.6f, %.6f".format(point.latitude, point.longitude),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "%.6f, %.6f".format(Locale.US, point.latitude, point.longitude),
+                        // Force LTR so lat/lng don't visually swap on RTL (e.g. Hebrew) locales
+                        style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
