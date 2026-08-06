@@ -60,6 +60,7 @@
 
     <!-- Permission -->
     <string name="location_permission_required">Location permission required</string>
+    <string name="location_approximate_only">Approximate location granted — coordinates may be off by a large margin. Allow precise location for better accuracy.</string>
 
     <!-- Location acquisition -->
     <string name="acquiring_location">Acquiring location\u2026</string>

@@ -1,7 +1,9 @@
 package com.geolinkpinpoint.ui.screens
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.hardware.GeomagneticField
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
@@ -53,9 +56,11 @@ fun GpsCompassScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostSt
     val compassState by viewModel.compassState.collectAsState()
     val measureState by viewModel.measureState.collectAsState()
     val scope = rememberCoroutineScope()
-    var hasTimedOut by remember { mutableStateOf(false) }
+    var hasTimedOut by rememberSaveable { mutableStateOf(false) }
     val permissionDeniedMsg = stringResource(R.string.location_permission_required)
+    val approximateOnlyMsg = stringResource(R.string.location_approximate_only)
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val configuration = LocalConfiguration.current
 
     // Keep the compass aware of the current display rotation so the azimuth is remapped
@@ -69,25 +74,44 @@ fun GpsCompassScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostSt
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        if (permissions.values.any { it }) {
-            viewModel.startLocationUpdates()
-        } else {
-            scope.launch {
+        val fineGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        val coarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        when {
+            // HIGH_ACCURACY requires FINE; with an "Approximate location" grant
+            // (coarse only, Android 12+) fall back to balanced accuracy so updates
+            // actually start instead of dying in a silent SecurityException (F4).
+            fineGranted -> viewModel.startLocationUpdates(highAccuracy = true)
+            coarseGranted -> {
+                viewModel.startLocationUpdates(highAccuracy = false)
+                scope.launch {
+                    snackbarHostState.showSnackbar(approximateOnlyMsg)
+                }
+            }
+            else -> scope.launch {
                 snackbarHostState.showSnackbar(permissionDeniedMsg)
             }
         }
     }
 
+    // On rotation the Activity is recreated but the ViewModel (and its helpers) survive:
+    // skip the stop so the GPS session and compass keep running across the config change
+    // (F11). Genuinely leaving the screen still stops both (sensor-lifecycle rule).
+    // Re-registering an already-registered SensorEventListener is a no-op, so the
+    // startCompass() from the recreated composition cannot double-register.
     DisposableEffect(Unit) {
         viewModel.startCompass()
         onDispose {
-            viewModel.stopCompass()
+            if (activity?.isChangingConfigurations != true) {
+                viewModel.stopCompass()
+            }
         }
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            viewModel.stopLocationUpdates()
+            if (activity?.isChangingConfigurations != true) {
+                viewModel.stopLocationUpdates()
+            }
         }
     }
 
@@ -221,7 +245,14 @@ fun GpsCompassScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostSt
                         )
                         Button(onClick = {
                             hasTimedOut = false
-                            viewModel.startLocationUpdates()
+                            // Permission was already granted when the timed-out session
+                            // started; re-check FINE so a coarse-only grant retries at
+                            // the accuracy it is actually allowed to use (F4).
+                            viewModel.startLocationUpdates(
+                                highAccuracy = ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.ACCESS_FINE_LOCATION
+                                ) == PackageManager.PERMISSION_GRANTED
+                            )
                         }) {
                             Text(stringResource(R.string.action_retry))
                         }

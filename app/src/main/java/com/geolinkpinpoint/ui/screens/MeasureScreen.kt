@@ -67,17 +67,30 @@ fun MeasureScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostState
     val scope = rememberCoroutineScope()
     val currentLocationLabel = stringResource(R.string.current_location)
     val permissionDeniedMsg = stringResource(R.string.location_permission_required)
+    val approximateOnlyMsg = stringResource(R.string.location_approximate_only)
     val locationTimeoutMsg = stringResource(R.string.location_timeout)
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        if (permissions.values.any { it }) {
-            viewModel.startLocationUpdates()
-        } else {
-            pendingLocationTarget = null
-            scope.launch {
-                snackbarHostState.showSnackbar(permissionDeniedMsg)
+        val fineGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        val coarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        when {
+            // HIGH_ACCURACY requires FINE; with an "Approximate location" grant
+            // (coarse only, Android 12+) fall back to balanced accuracy so updates
+            // actually start instead of dying in a silent SecurityException (F4).
+            fineGranted -> viewModel.startLocationUpdates(highAccuracy = true)
+            coarseGranted -> {
+                viewModel.startLocationUpdates(highAccuracy = false)
+                scope.launch {
+                    snackbarHostState.showSnackbar(approximateOnlyMsg)
+                }
+            }
+            else -> {
+                pendingLocationTarget = null
+                scope.launch {
+                    snackbarHostState.showSnackbar(permissionDeniedMsg)
+                }
             }
         }
     }

@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.geolinkpinpoint.data.MeasurementEntity
 import com.geolinkpinpoint.data.MeasurementRepository
@@ -15,6 +16,7 @@ import com.geolinkpinpoint.sensor.CompassState
 import com.geolinkpinpoint.util.CsvUtils
 import com.geolinkpinpoint.util.GeoCalculations
 import com.geolinkpinpoint.util.GeoPoint
+import com.geolinkpinpoint.util.GeoPointStateCodec
 import com.geolinkpinpoint.util.GeoUriParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,13 +39,28 @@ data class MeasureState(
 
 class MainViewModel(
     application: Application,
-    private val repository: MeasurementRepository
+    private val repository: MeasurementRepository,
+    private val savedStateHandle: SavedStateHandle
 ) : AndroidViewModel(application) {
+
+    private companion object {
+        const val KEY_POINT_A = "pointA"
+        const val KEY_POINT_B = "pointB"
+    }
 
     val locationHelper = LocationHelper(application)
     val compassHelper = CompassHelper(application)
 
-    private val _measureState = MutableStateFlow(MeasureState())
+    // Restore points captured before a process death (e.g. between the two WhatsApp
+    // shares of the primary flow) and recompute distance/bearing from them.
+    private val _measureState = MutableStateFlow(
+        recalculate(
+            MeasureState(
+                pointA = GeoPointStateCodec.decode(savedStateHandle[KEY_POINT_A]),
+                pointB = GeoPointStateCodec.decode(savedStateHandle[KEY_POINT_B])
+            )
+        )
+    )
     val measureState: StateFlow<MeasureState> = _measureState.asStateFlow()
 
     val locationState: StateFlow<LocationState> = locationHelper.locationState
@@ -63,22 +80,22 @@ class MainViewModel(
 
     fun setPointA(point: GeoPoint) {
         val current = _measureState.value.copy(pointA = point)
-        _measureState.value = recalculate(current)
+        updateMeasureState(recalculate(current))
     }
 
     fun setPointB(point: GeoPoint) {
         val current = _measureState.value.copy(pointB = point)
-        _measureState.value = recalculate(current)
+        updateMeasureState(recalculate(current))
     }
 
     fun clearPoints() {
-        _measureState.value = MeasureState()
+        updateMeasureState(MeasureState())
     }
 
     fun swapPoints() {
         val current = _measureState.value
         val swapped = current.copy(pointA = current.pointB, pointB = current.pointA)
-        _measureState.value = recalculate(swapped)
+        updateMeasureState(recalculate(swapped))
     }
 
     fun saveToHistory(tag: String? = null) {
@@ -108,11 +125,13 @@ class MainViewModel(
     fun loadFromHistory(measurement: MeasurementEntity) {
         val pointA = GeoPoint(measurement.pointALatitude, measurement.pointALongitude, measurement.pointALabel)
         val pointB = GeoPoint(measurement.pointBLatitude, measurement.pointBLongitude, measurement.pointBLabel)
-        _measureState.value = MeasureState(
-            pointA = pointA,
-            pointB = pointB,
-            distanceMeters = measurement.distanceMeters,
-            bearingDegrees = measurement.bearingDegrees
+        updateMeasureState(
+            MeasureState(
+                pointA = pointA,
+                pointB = pointB,
+                distanceMeters = measurement.distanceMeters,
+                bearingDegrees = measurement.bearingDegrees
+            )
         )
     }
 
@@ -122,8 +141,8 @@ class MainViewModel(
         }
     }
 
-    fun startLocationUpdates() {
-        locationHelper.startUpdates()
+    fun startLocationUpdates(highAccuracy: Boolean = true) {
+        locationHelper.startUpdates(highAccuracy)
     }
 
     fun stopLocationUpdates() {
@@ -185,6 +204,16 @@ class MainViewModel(
             Log.e("MainViewModel", "CSV export failed", e)
             null
         }
+    }
+
+    /**
+     * Single write path for [MeasureState]: updates the flow and mirrors the points into
+     * [savedStateHandle] so they survive process death (F16).
+     */
+    private fun updateMeasureState(state: MeasureState) {
+        _measureState.value = state
+        savedStateHandle[KEY_POINT_A] = GeoPointStateCodec.encode(state.pointA)
+        savedStateHandle[KEY_POINT_B] = GeoPointStateCodec.encode(state.pointB)
     }
 
     private fun recalculate(state: MeasureState): MeasureState {

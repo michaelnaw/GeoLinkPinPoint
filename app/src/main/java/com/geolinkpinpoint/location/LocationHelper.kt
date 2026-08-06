@@ -41,8 +41,15 @@ class LocationHelper(context: Context) : DefaultLifecycleObserver {
     private var updatesRequested = false
     private var boundLifecycle: Lifecycle? = null
 
-    private val locationRequest = LocationRequest.Builder(
-        Priority.PRIORITY_HIGH_ACCURACY, 1000L
+    // Last accuracy mode requested by the UI layer. HIGH_ACCURACY requires
+    // ACCESS_FINE_LOCATION; with a coarse-only ("Approximate") grant on Android 12+
+    // it throws SecurityException, so the UI passes highAccuracy=false in that case
+    // and we fall back to BALANCED_POWER_ACCURACY, which works with coarse.
+    private var highAccuracy = true
+
+    private fun buildLocationRequest(): LocationRequest = LocationRequest.Builder(
+        if (highAccuracy) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+        1000L
     ).setMinUpdateIntervalMillis(500L).build()
 
     private val locationCallback = object : LocationCallback() {
@@ -66,11 +73,12 @@ class LocationHelper(context: Context) : DefaultLifecycleObserver {
     }
 
     @SuppressLint("MissingPermission")
-    fun startUpdates() {
+    fun startUpdates(highAccuracy: Boolean = true) {
+        this.highAccuracy = highAccuracy
         updatesRequested = true
         try {
             fusedClient.requestLocationUpdates(
-                locationRequest,
+                buildLocationRequest(),
                 locationCallback,
                 Looper.getMainLooper()
             )
@@ -102,7 +110,7 @@ class LocationHelper(context: Context) : DefaultLifecycleObserver {
         if (updatesRequested) {
             try {
                 fusedClient.requestLocationUpdates(
-                    locationRequest,
+                    buildLocationRequest(),
                     locationCallback,
                     Looper.getMainLooper()
                 )
