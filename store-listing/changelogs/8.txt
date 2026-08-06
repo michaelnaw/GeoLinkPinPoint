@@ -1,0 +1,7 @@
+- Compass now shows true-north heading (magnetic declination corrected) and works correctly in landscape
+- Compass calibration warning and sharper display on all screen sizes
+- Works with "Approximate location" permission choice
+- Points and inputs survive rotation and app restarts
+- Undo for deleted measurements
+- Fixed a shared location being duplicated into Point B after rotating the phone
+- Better Hebrew/RTL display, TalkBack accessibility, and dark-mode launch
