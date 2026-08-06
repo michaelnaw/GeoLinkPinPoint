@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.geolinkpinpoint.R
 import kotlin.math.cos
 import kotlin.math.sin
@@ -109,11 +110,11 @@ fun CompassView(
                 val isCardinal = i % 90 == 0
                 val isMajor = i % 30 == 0
                 val tickLength = when {
-                    isCardinal -> 20f
-                    isMajor -> 14f
-                    else -> 8f
+                    isCardinal -> 8.dp.toPx()
+                    isMajor -> 5.dp.toPx()
+                    else -> 3.dp.toPx()
                 }
-                val tickWidth = if (isCardinal) 3f else 1.5f
+                val tickWidth = if (isCardinal) 1.5.dp.toPx() else 0.75.dp.toPx()
                 val angle = Math.toRadians(i.toDouble())
                 val startR = radius - tickLength
                 drawLine(
@@ -134,12 +135,12 @@ fun CompassView(
             val cardinals = listOf("N" to 0f, "E" to 90f, "S" to 180f, "W" to 270f)
             for ((label, degrees) in cardinals) {
                 val angle = Math.toRadians(degrees.toDouble())
-                val labelRadius = radius - 35f
+                val labelRadius = radius - 14.dp.toPx()
                 val textX = centerX + (labelRadius * sin(angle)).toFloat()
                 val textY = centerY - (labelRadius * cos(angle)).toFloat()
                 drawContext.canvas.nativeCanvas.apply {
                     val paint = android.graphics.Paint().apply {
-                        textSize = 36f
+                        textSize = 14.sp.toPx()
                         textAlign = android.graphics.Paint.Align.CENTER
                         isFakeBoldText = true
                         color = if (label == "N") {
@@ -156,7 +157,7 @@ fun CompassView(
                             )
                         }
                     }
-                    drawText(label, textX, textY + 12f, paint)
+                    drawText(label, textX, textY + 5.dp.toPx(), paint)
                 }
             }
 
@@ -168,7 +169,7 @@ fun CompassView(
                 val arrowTipY = centerY - (arrowR * cos(bearingAngle)).toFloat()
                 drawCircle(
                     color = primaryColor,
-                    radius = 8f,
+                    radius = 3.dp.toPx(),
                     center = Offset(arrowTipX, arrowTipY)
                 )
             }
@@ -186,7 +187,7 @@ private fun DrawScope.drawNeedle(
     northColor: Color,
     southColor: Color
 ) {
-    val halfWidth = 8f
+    val halfWidth = 3.dp.toPx()
 
     // North half (red)
     val northPath = Path().apply {
@@ -207,5 +208,5 @@ private fun DrawScope.drawNeedle(
     drawPath(southPath, southColor.copy(alpha = 0.4f))
 
     // Center dot
-    drawCircle(color = southColor, radius = 5f, center = Offset(cx, cy))
+    drawCircle(color = southColor, radius = 2.dp.toPx(), center = Offset(cx, cy))
 }

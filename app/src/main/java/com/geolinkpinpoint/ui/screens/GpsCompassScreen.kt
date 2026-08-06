@@ -1,6 +1,7 @@
 package com.geolinkpinpoint.ui.screens
 
 import android.Manifest
+import android.hardware.GeomagneticField
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -30,12 +31,16 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.geolinkpinpoint.R
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.rememberCoroutineScope
+import com.geolinkpinpoint.sensor.trueHeading
 import com.geolinkpinpoint.ui.MainViewModel
 import com.geolinkpinpoint.ui.components.CompassView
 import com.geolinkpinpoint.util.GeoCalculations
@@ -50,6 +55,16 @@ fun GpsCompassScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostSt
     val scope = rememberCoroutineScope()
     var hasTimedOut by remember { mutableStateOf(false) }
     val permissionDeniedMsg = stringResource(R.string.location_permission_required)
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+
+    // Keep the compass aware of the current display rotation so the azimuth is remapped
+    // correctly in landscape and reverse orientations (F2). Keyed on the configuration:
+    // rotation changes recreate the Activity (and this composition), re-running the effect.
+    LaunchedEffect(configuration) {
+        viewModel.compassHelper.displayRotation =
+            ContextCompat.getDisplayOrDefault(context).rotation
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -111,16 +126,38 @@ fun GpsCompassScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostSt
             measureState.bearingDegrees?.toFloat()
         } else null
 
+        // Magnetic declination at the current fix, so the dial, needle, numeric heading and
+        // the target dot (a true-north bearing) all share the true-north frame (F3).
+        // Recomputed once per fix; without a fix we fall back to raw magnetic azimuth.
+        val declination = remember(
+            locationState.hasLocation,
+            locationState.latitude,
+            locationState.longitude,
+            locationState.altitude
+        ) {
+            if (locationState.hasLocation) {
+                GeomagneticField(
+                    locationState.latitude.toFloat(),
+                    locationState.longitude.toFloat(),
+                    locationState.altitude.toFloat(),
+                    System.currentTimeMillis()
+                ).declination
+            } else {
+                0f
+            }
+        }
+        val headingDegrees = trueHeading(compassState.azimuth, declination)
+
         CompassView(
-            azimuth = compassState.azimuth,
+            azimuth = headingDegrees,
             bearingToTarget = bearingToTarget
         )
 
         Text(
             text = "%.0f\u00B0 %s".format(
                 Locale.US,
-                compassState.azimuth.toDouble(),
-                GeoCalculations.cardinalDirection(compassState.azimuth.toDouble())
+                headingDegrees.toDouble(),
+                GeoCalculations.cardinalDirection(headingDegrees.toDouble())
             ),
             style = MaterialTheme.typography.titleMedium
         )
@@ -128,6 +165,14 @@ fun GpsCompassScreen(viewModel: MainViewModel, snackbarHostState: SnackbarHostSt
         if (!compassState.isAvailable) {
             Text(
                 text = stringResource(R.string.compass_not_available),
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        if (compassState.needsCalibration) {
+            Text(
+                text = stringResource(R.string.compass_needs_calibration),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )
         }
