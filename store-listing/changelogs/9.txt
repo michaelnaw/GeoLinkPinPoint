@@ -1,0 +1,3 @@
+- Updated all app libraries and build tools to the latest versions
+- Minor visual refinements from updated Material Design components
+- Dates in history now follow the device language
