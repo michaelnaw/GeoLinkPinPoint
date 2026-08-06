@@ -57,6 +57,10 @@
     <string name="measurement_deleted">Measurement deleted</string>
     <string name="measurement_default_name">Measurement #%d</string>
     <string name="action_delete">Delete</string>
+    <string name="action_undo">Undo</string>
+
+    <!-- geo: intent handling -->
+    <string name="geo_share_no_coordinates">Shared location has no coordinates</string>
 
     <!-- Permission -->
     <string name="location_permission_required">Location permission required</string>

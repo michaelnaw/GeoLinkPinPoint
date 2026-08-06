@@ -68,14 +68,30 @@ class MainViewModel(
 
     val measurements = repository.getAllMeasurements()
 
+    // One-shot UI event: a shared geo: URI carried a place query but no usable
+    // coordinates (e.g. geo:0,0?q=Some+Place). AppNavigation shows a snackbar and
+    // calls [consumeGeoShareNoCoordinates] to reset it.
+    private val _geoShareNoCoordinates = MutableStateFlow(false)
+    val geoShareNoCoordinates: StateFlow<Boolean> = _geoShareNoCoordinates.asStateFlow()
+
     fun handleGeoUri(uri: String) {
-        val point = GeoUriParser.parse(uri) ?: return
+        val point = GeoUriParser.parse(uri)
+        if (point == null) {
+            if (GeoUriParser.isPlaceQueryWithoutCoordinates(uri)) {
+                _geoShareNoCoordinates.value = true
+            }
+            return
+        }
         val current = _measureState.value
         if (current.pointA == null) {
             setPointA(point)
         } else {
             setPointB(point)
         }
+    }
+
+    fun consumeGeoShareNoCoordinates() {
+        _geoShareNoCoordinates.value = false
     }
 
     fun setPointA(point: GeoPoint) {
@@ -138,6 +154,17 @@ class MainViewModel(
     fun deleteFromHistory(measurement: MeasurementEntity) {
         viewModelScope.launch {
             repository.delete(measurement)
+        }
+    }
+
+    /**
+     * Re-inserts a measurement that was just deleted (snackbar Undo). The entity keeps
+     * its original primary key, which is free again after the delete, so the row comes
+     * back exactly as it was.
+     */
+    fun restoreToHistory(measurement: MeasurementEntity) {
+        viewModelScope.launch {
+            repository.insert(measurement)
         }
     }
 

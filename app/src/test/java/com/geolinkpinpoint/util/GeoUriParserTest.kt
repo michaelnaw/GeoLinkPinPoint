@@ -1,8 +1,10 @@
 package com.geolinkpinpoint.util
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GeoUriParserTest {
@@ -237,5 +239,79 @@ class GeoUriParserTest {
     @Test
     fun `parse out-of-range longitude in q parameter returns null`() {
         assertNull(GeoUriParser.parse("geo:0,0?q=32.0,200.0"))
+    }
+
+    // --- Place-name-only q= detection (isPlaceQueryWithoutCoordinates) ---
+
+    @Test
+    fun `parse 0,0 sentinel with place name q returns null`() {
+        assertNull(GeoUriParser.parse("geo:0,0?q=Dizengoff+Center"))
+    }
+
+    @Test
+    fun `place query detection is true for place name q`() {
+        assertTrue(GeoUriParser.isPlaceQueryWithoutCoordinates("geo:0,0?q=Dizengoff+Center"))
+    }
+
+    @Test
+    fun `place query detection is true for URL encoded place name`() {
+        assertTrue(GeoUriParser.isPlaceQueryWithoutCoordinates("geo:0,0?q=Ben%20Gurion%20Airport"))
+    }
+
+    @Test
+    fun `place query detection is true for place name among other params`() {
+        assertTrue(GeoUriParser.isPlaceQueryWithoutCoordinates("geo:0,0?z=5&q=Haifa+Port"))
+    }
+
+    @Test
+    fun `place query detection is true for out-of-range coords in q`() {
+        // Looks like coordinates but is unusable — user still deserves feedback
+        assertTrue(GeoUriParser.isPlaceQueryWithoutCoordinates("geo:0,0?q=91.0,34.7818(Invalid)"))
+    }
+
+    @Test
+    fun `place query detection is false when q contains valid coords with label`() {
+        assertFalse(GeoUriParser.isPlaceQueryWithoutCoordinates("geo:0,0?q=32.7940,34.9896(Haifa)"))
+    }
+
+    @Test
+    fun `place query detection is false when q contains valid coords without label`() {
+        assertFalse(GeoUriParser.isPlaceQueryWithoutCoordinates("geo:0,0?q=32.7940,34.9896"))
+    }
+
+    @Test
+    fun `place query detection is false for plain coordinate URI`() {
+        assertFalse(GeoUriParser.isPlaceQueryWithoutCoordinates("geo:32.0853,34.7818"))
+    }
+
+    @Test
+    fun `place query detection is false for non-sentinel URI with place q`() {
+        // Non-zero coords are usable regardless of q= content
+        assertFalse(GeoUriParser.isPlaceQueryWithoutCoordinates("geo:32.0853,34.7818?q=Tel+Aviv"))
+    }
+
+    @Test
+    fun `place query detection is false for 0,0 without query`() {
+        assertFalse(GeoUriParser.isPlaceQueryWithoutCoordinates("geo:0,0"))
+    }
+
+    @Test
+    fun `place query detection is false for 0,0 with non-q query params`() {
+        assertFalse(GeoUriParser.isPlaceQueryWithoutCoordinates("geo:0,0?z=5"))
+    }
+
+    @Test
+    fun `place query detection is false for empty q value`() {
+        assertFalse(GeoUriParser.isPlaceQueryWithoutCoordinates("geo:0,0?q="))
+    }
+
+    @Test
+    fun `place query detection is false for non-geo URI`() {
+        assertFalse(GeoUriParser.isPlaceQueryWithoutCoordinates("https://maps.google.com"))
+    }
+
+    @Test
+    fun `place query detection is false for unparseable coords part`() {
+        assertFalse(GeoUriParser.isPlaceQueryWithoutCoordinates("geo:abc,def?q=Somewhere"))
     }
 }

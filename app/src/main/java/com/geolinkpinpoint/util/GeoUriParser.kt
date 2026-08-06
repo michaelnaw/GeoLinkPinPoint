@@ -48,6 +48,33 @@ object GeoUriParser {
         return GeoPoint(coords.first, coords.second, label)
     }
 
+    /**
+     * True when [uri] is a `geo:0,0` sentinel whose `q=` parameter carries a place
+     * query the parser cannot resolve to coordinates (e.g. the Google Maps named-place
+     * form `geo:0,0?q=Some+Place+Name`, or a q= with out-of-range coordinates).
+     * For such URIs [parse] returns null even though the user clearly shared a place,
+     * so callers can surface feedback instead of dropping the share silently.
+     */
+    fun isPlaceQueryWithoutCoordinates(uri: String): Boolean {
+        if (!uri.startsWith("geo:")) return false
+
+        val withoutScheme = uri.removePrefix("geo:")
+        val mainAndQuery = withoutScheme.split("?", limit = 2)
+        val coords = parseCoords(mainAndQuery[0]) ?: return false
+        // Only the 0,0 sentinel form delegates coordinates to q= — non-sentinel URIs
+        // already carry usable coordinates regardless of what q= contains.
+        if (coords.first != 0.0 || coords.second != 0.0) return false
+
+        val queryPart = mainAndQuery.getOrNull(1) ?: return false
+        val qValue = queryPart.split("&")
+            .firstOrNull { it.startsWith("q=") }
+            ?.removePrefix("q=")
+            ?: return false
+        if (qValue.isBlank()) return false
+
+        return parseQValue(qValue) == null
+    }
+
     private fun parseCoords(part: String): Pair<Double, Double>? {
         val clean = part.split(";").first() // Remove any geo URI parameters like ;crs=
         val components = clean.split(",")

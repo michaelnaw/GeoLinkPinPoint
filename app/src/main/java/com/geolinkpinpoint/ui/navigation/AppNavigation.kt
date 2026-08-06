@@ -19,6 +19,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -60,6 +61,17 @@ fun AppNavigation(viewModel: MainViewModel) {
     val currentDestination = navBackStackEntry?.destination
     val context = LocalContext.current
     val exportScope = rememberCoroutineScope()
+
+    // A shared geo: URI carried a place name but no coordinates — tell the user
+    // instead of silently dropping the share. Consume AFTER showSnackbar so the
+    // effect is not restarted (and the snackbar cancelled) mid-display.
+    val geoShareNoCoordinates by viewModel.geoShareNoCoordinates.collectAsState()
+    LaunchedEffect(geoShareNoCoordinates) {
+        if (geoShareNoCoordinates) {
+            snackbarHostState.showSnackbar(context.getString(R.string.geo_share_no_coordinates))
+            viewModel.consumeGeoShareNoCoordinates()
+        }
+    }
 
     val bottomNavItems = listOf(
         BottomNavItem(stringResource(R.string.tab_measure), Icons.Default.Straighten, MeasureRoute),

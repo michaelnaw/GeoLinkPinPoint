@@ -17,18 +17,24 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -54,6 +60,7 @@ fun HistoryScreen(
     val measurements by viewModel.measurements.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val measurementDeletedMsg = stringResource(R.string.measurement_deleted)
+    val undoLabel = stringResource(R.string.action_undo)
 
     if (measurements.isEmpty()) {
         Box(
@@ -92,8 +99,18 @@ fun HistoryScreen(
                     },
                     onDelete = {
                         viewModel.deleteFromHistory(measurement)
+                        // Each launch captures its own measurement; SnackbarHostState
+                        // queues messages, so rapid deletes each get their own Undo
+                        // window and neither item is lost.
                         scope.launch {
-                            snackbarHostState.showSnackbar(measurementDeletedMsg)
+                            val result = snackbarHostState.showSnackbar(
+                                message = measurementDeletedMsg,
+                                actionLabel = undoLabel,
+                                duration = SnackbarDuration.Long
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                viewModel.restoreToHistory(measurement)
+                            }
                         }
                     }
                 )
@@ -109,16 +126,28 @@ private fun MeasurementItem(
     onDelete: () -> Unit
 ) {
     val deleteLabel = stringResource(R.string.action_delete)
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) {
-                onDelete()
-                true
-            } else {
-                false
-            }
-        }
-    )
+    val currentOnDelete by rememberUpdatedState(onDelete)
+    val density = LocalDensity.current
+    val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
+    // Deliberately plain remember (NOT rememberSwipeToDismissBoxState, which is backed
+    // by rememberSaveable): LazyColumn preserves saveable state per item key, so after
+    // delete + snackbar Undo the re-inserted row would be restored in its dismissed
+    // (invisible) state. A fresh non-saveable state per id renders the row again.
+    val dismissState = remember(measurement.id) {
+        SwipeToDismissBoxState(
+            initialValue = SwipeToDismissBoxValue.Settled,
+            density = density,
+            confirmValueChange = { value ->
+                if (value == SwipeToDismissBoxValue.EndToStart) {
+                    currentOnDelete()
+                    true
+                } else {
+                    false
+                }
+            },
+            positionalThreshold = positionalThreshold
+        )
+    }
 
     SwipeToDismissBox(
         state = dismissState,
