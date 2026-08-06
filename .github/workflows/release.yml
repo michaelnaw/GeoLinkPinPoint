@@ -20,7 +20,7 @@ jobs:
           java-version: '17'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Decode keystore
         run: echo "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > app/upload-keystore.jks
