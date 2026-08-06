@@ -77,7 +77,7 @@ adb shell am start -a android.intent.action.VIEW -d "'geo:0,0?q=32.7940,34.9896(
 | Component | Version |
 |-----------|---------|
 | Kotlin | 2.3.10 |
-| Jetpack Compose BOM | 2025.01.01 |
+| Jetpack Compose BOM | 2026.06.01 |
 | Room (KSP) | 2.8.4 |
 | Navigation Compose | 2.9.8 |
 | Play Services Location | 21.3.0 |

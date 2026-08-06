@@ -62,13 +62,20 @@ fun AppNavigation(viewModel: MainViewModel) {
     val context = LocalContext.current
     val exportScope = rememberCoroutineScope()
 
+    // Resolve user-visible strings at composition (stringResource) rather than
+    // via context.getString inside lambdas, so they track configuration changes
+    // (new Compose ui lint check: LocalContextGetResourceValueCall).
+    val geoShareNoCoordinatesMessage = stringResource(R.string.geo_share_no_coordinates)
+    val exportChooserTitle = stringResource(R.string.export_measurements)
+    val exportFailedMessage = stringResource(R.string.export_failed)
+
     // A shared geo: URI carried a place name but no coordinates — tell the user
     // instead of silently dropping the share. Consume AFTER showSnackbar so the
     // effect is not restarted (and the snackbar cancelled) mid-display.
     val geoShareNoCoordinates by viewModel.geoShareNoCoordinates.collectAsState()
     LaunchedEffect(geoShareNoCoordinates) {
         if (geoShareNoCoordinates) {
-            snackbarHostState.showSnackbar(context.getString(R.string.geo_share_no_coordinates))
+            snackbarHostState.showSnackbar(geoShareNoCoordinatesMessage)
             viewModel.consumeGeoShareNoCoordinates()
         }
     }
@@ -95,9 +102,9 @@ fun AppNavigation(viewModel: MainViewModel) {
                                         putExtra(Intent.EXTRA_STREAM, uri)
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
-                                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.export_measurements)))
+                                    context.startActivity(Intent.createChooser(intent, exportChooserTitle))
                                 } else {
-                                    snackbarHostState.showSnackbar(context.getString(R.string.export_failed))
+                                    snackbarHostState.showSnackbar(exportFailedMessage)
                                 }
                             }
                         }) {

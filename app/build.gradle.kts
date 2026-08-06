@@ -82,11 +82,17 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2025.01.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.06.01")
     implementation(composeBom)
 
+    // Align kotlinx-coroutines across app and androidTest classpaths.
+    // Without this, androidx transitives request coroutines 1.9.0 while
+    // kotlinx-coroutines-test 1.10.2 constrains 1.10.2, and AGP's consistent
+    // resolution makes the androidTest compile classpath unresolvable.
+    implementation(platform("org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.10.2"))
+
     implementation("androidx.core:core-ktx:1.17.0")
-    implementation("androidx.activity:activity-compose:1.12.3")
+    implementation("androidx.activity:activity-compose:1.12.4")
 
     // Compose
     implementation("androidx.compose.ui:ui")
