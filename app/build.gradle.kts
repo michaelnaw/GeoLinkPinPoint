@@ -109,7 +109,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.4")
 
     // Location
-    implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("com.google.android.gms:play-services-location:21.4.0")
 
     // Serialization (for type-safe navigation routes)
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
