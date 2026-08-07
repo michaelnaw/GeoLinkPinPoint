@@ -84,7 +84,7 @@ dependencies {
     // resolution makes the androidTest compile classpath unresolvable.
     implementation(platform("org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.10.2"))
 
-    implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.core:core-ktx:1.19.0")
     implementation("androidx.activity:activity-compose:1.12.4")
 
     // Compose
